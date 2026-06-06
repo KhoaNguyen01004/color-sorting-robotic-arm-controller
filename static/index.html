@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>6-DOF Color Sorting Robotic Arm Console</title>
+    <!-- Tailwind CSS Play CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Custom styled slider tracks */
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #3b82f6;
+            cursor: pointer;
+            box-shadow: 0 0 10px rgba(59, 130, 246, 0.5);
+        }
+    </style>
+</head>
+<body class="bg-[#050506] text-gray-100 min-h-screen font-sans">
+    <div class="max-w-4xl mx-auto p-4 md:p-6 space-y-6">
+        
+        <!-- Header Section -->
+        <header class="flex flex-col sm:flex-row justify-between items-start sm:items-center border-b border-gray-850 pb-4 gap-4">
+            <div>
+                <h1 class="text-2xl font-black uppercase tracking-tight text-white flex items-center gap-2">
+                    <span class="inline-block w-3 h-3 rounded-full bg-red-500 animate-pulse"></span>
+                    ROBOCLAW-6 ARM CONSOLE
+                </h1>
+                <p class="text-xs text-gray-400 mt-1 font-mono">Python FastAPI + OpenCV Vision Engine + Arduino MCU Controls</p>
+            </div>
+            
+            <!-- Connection Status -->
+            <div id="connection_badge" class="flex items-center gap-2 bg-gray-900 border border-gray-800 px-3 py-1.5 rounded-lg">
+                <span class="w-2.5 h-2.5 rounded-full bg-orange-500" id="status_dot"></span>
+                <span class="text-xs font-mono" id="status_text">Connecting to system...</span>
+            </div>
+        </header>
+
+        <!-- Operation Mode Latch -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="bg-gray-900 border border-gray-800 rounded-xl p-4 flex items-center justify-between">
+                <div class="flex flex-col">
+                    <span class="text-xs uppercase font-bold tracking-widest text-[#999]">OPERATION MODE</span>
+                    <span class="text-[10px] text-[#666] font-mono">Enforce vision scan vs bypass testing</span>
+                </div>
+                <div class="flex gap-1 bg-black p-0.5 rounded border border-gray-800">
+                    <button id="btn_mode_testing" class="text-[10px] uppercase font-bold px-3 py-1.5 rounded text-white bg-amber-600 transition-all">
+                        Testing
+                    </button>
+                    <button id="btn_mode_production" class="text-[10px] uppercase font-bold px-3 py-1.5 rounded text-neutral-500 hover:text-neutral-300 transition-all">
+                        Production
+                    </button>
+                </div>
+            </div>
+
+            <div class="bg-[#0e1117] border border-gray-800 rounded-xl p-4 flex items-center justify-between">
+                <div class="flex flex-col">
+                    <span class="text-xs uppercase font-bold tracking-widest text-[#eab308]">CONVEYOR B SPAWNER</span>
+                    <span class="text-[9px] text-gray-500 font-mono">Simulate arrival on sensor bounds</span>
+                </div>
+                <div class="flex gap-1 py-1 flex-wrap justify-end">
+                    <button id="btn_spawn_red" class="bg-[#240e0e] hover:bg-[#3d1818] text-red-400 border border-red-950 text-[9px] font-bold px-2 py-1 rounded uppercase font-mono transition-colors">
+                        Red Block
+                    </button>
+                    <button id="btn_spawn_blue" class="bg-[#0e1724] hover:bg-[#18293d] text-blue-400 border border-blue-950 text-[9px] font-bold px-2 py-1 rounded uppercase font-mono transition-colors">
+                        Blue Block
+                    </button>
+                    <button id="btn_spawn_other" class="bg-[#1c180e] hover:bg-[#2d2715] text-amber-500 border border-amber-950 text-[9px] font-bold px-2 py-1 rounded uppercase font-mono transition-colors" title="Spawn any custom unsupported block">
+                        Other Block
+                    </button>
+                    <button id="btn_spawn_clear" class="bg-gray-800 hover:bg-gray-750 text-gray-400 border border-gray-705 text-[9px] font-bold px-2 py-1 rounded uppercase font-mono transition-colors">
+                        Clear
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Main Action Section: Giant Emergency Stop -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            
+            <!-- EMERGENCY & PILOT CONTROLS -->
+            <div class="bg-gray-900 border border-gray-800 rounded-xl p-5 flex flex-col justify-between gap-4">
+                <div>
+                    <h2 class="text-sm font-semibold uppercase tracking-wider text-gray-400 mb-3">Core Controls</h2>
+                    
+                    <!-- Target Color Filter -->
+                    <div class="mb-4">
+                        <label for="select_target_color" class="block text-xs font-semibold uppercase tracking-wider text-gray-400 mb-1.5">Target Color Filter</label>
+                        <select id="select_target_color" class="w-full bg-gray-950 text-gray-200 border border-gray-800 px-3 py-2 rounded-lg text-sm focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500">
+                            <option value="Any">Sort Red & Blue (Default)</option>
+                            <option value="Red">Red Only</option>
+                            <option value="Blue">Blue Only</option>
+                        </select>
+                    </div>
+
+                    <!-- Core sorting triggers -->
+                    <div class="grid grid-cols-2 gap-3 mb-6">
+                        <button id="btn_start_sort" class="bg-white hover:bg-zinc-200 active:scale-95 text-black font-black uppercase tracking-wider py-3 px-4 rounded-lg shadow-lg flex flex-col items-center justify-center transition-all">
+                            <span class="text-sm font-bold">▶ Auto-Sort</span>
+                        </button>
+                        
+                        <button id="btn_resume" class="bg-gray-850 hover:bg-gray-800 active:scale-95 text-white font-semibold py-3 px-4 rounded-lg border border-gray-800 flex flex-col items-center justify-center transition-all">
+                            <span class="text-sm font-bold">⟲ Reset Latch</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- GIANT STOP BUTTON -->
+                <div>
+                    <button id="btn_estop" class="w-full bg-red-600 hover:bg-red-700 active:scale-95 text-white font-black text-xl py-6 rounded-xl shadow-2xl transition-all border border-red-500 uppercase tracking-widest flex items-center justify-center gap-2">
+                        🛑 EMERGENCY STOP
+                    </button>
+                    <p class="text-[10px] text-center text-red-400 mt-2">DANGER: Shuts down power ticks and halts active calibration/motion tasks.</p>
+                </div>
+            </div>
+
+            <!-- LIVE WEB STREAM FEED -->
+            <div class="bg-gray-900 border border-gray-800 rounded-xl p-4 flex flex-col justify-between">
+                <div>
+                    <h2 class="text-sm font-semibold uppercase tracking-wider text-gray-400 mb-2">Live Computer Vision Stream (Aimed at Base)</h2>
+                    <div class="relative bg-black rounded-lg aspect-[4/3] overflow-hidden flex items-center justify-center border border-gray-950">
+                        <!-- Connecting stream image -->
+                        <img id="video_feed_img" src="/video_feed" alt="Video stream offline" class="w-full h-full object-cover">
+                        <div class="absolute top-3 left-3 bg-black/60 backdrop-blur-md px-2 py-1 rounded text-[10px] font-mono flex items-center gap-1.5 text-white">
+                            <span class="w-2 h-2 rounded-full bg-red-500 animate-ping"></span>
+                            STREAMING LIVE
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Stream status footer bar -->
+                <div class="grid grid-cols-2 gap-2 mt-3 text-xs bg-gray-950/60 p-2.5 rounded-lg border border-gray-800/80 font-mono">
+                    <div class="text-gray-400">CV CLASS: <span id="val_color" class="font-bold text-white uppercase ml-1">Scanning...</span></div>
+                    <div class="text-gray-400">LATENCY: <span class="font-bold text-white">14ms // REAL_MATRIX</span></div>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- Teach & Play Section (Calibration Panel) -->
+        <div class="bg-gray-900 border border-gray-800 rounded-xl p-5">
+            <div class="flex flex-col md:flex-row justify-between items-start md:items-center border-b border-gray-800 pb-4 mb-4 gap-4">
+                <div>
+                    <h2 class="text-lg font-bold text-white flex items-center gap-2">
+                        🛠 Teach & Play Panel
+                    </h2>
+                    <p class="text-xs text-gray-400 mt-0.5 font-mono text-[10px]">Manually coordinate joint angles or load calibrated presets</p>
+                </div>
+
+                <!-- Position Saver form -->
+                <div class="flex items-center gap-2 w-full md:w-auto">
+                    <select id="select_position" class="bg-gray-950 text-gray-200 border border-gray-800 px-3 py-2 rounded-lg text-sm focus:outline-none focus:border-blue-500 w-full md:w-44">
+                        <option value="HOME">HOME Position</option>
+                        <option value="HOVER_B">HOVER_B (Pickup Hover)</option>
+                        <option value="PICK_B">PICK_B (Object Grip)</option>
+                        <option value="HOVER_RED">HOVER_RED</option>
+                        <option value="DROP_RED">DROP_RED</option>
+                        <option value="HOVER_BLUE">HOVER_BLUE</option>
+                        <option value="DROP_BLUE">DROP_BLUE</option>
+                    </select>
+                    
+                    <button id="btn_save_pos" class="bg-blue-600 hover:bg-blue-700 active:scale-95 text-white text-sm font-semibold px-4 py-2 rounded-lg whitespace-nowrap transition-all">
+                        💾 Save Calibration
+                    </button>
+                </div>
+            </div>
+
+            <!-- Joint Slider Array -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-4">
+                
+                <!-- Joint 0: Base Rotation -->
+                <div class="space-y-1">
+                    <div class="flex justify-between text-xs text-gray-400">
+                        <label for="joint0" class="font-medium">Joint 0: Base Rotation</label>
+                        <span id="label_joint0" class="font-mono text-white bg-gray-950 px-2 py-0.5 rounded">90°</span>
+                    </div>
+                    <input type="range" id="joint0" min="0" max="180" value="90" class="w-full h-1.5 bg-gray-850 rounded-lg appearance-none cursor-pointer">
+                </div>
+
+                <!-- Joint 1: Shoulder Pitch -->
+                <div class="space-y-1">
+                    <div class="flex justify-between text-xs text-gray-400">
+                        <label for="joint1" class="font-medium">Joint 1: Shoulder Pitch</label>
+                        <span id="label_joint1" class="font-mono text-white bg-gray-950 px-2 py-0.5 rounded">90°</span>
+                    </div>
+                    <input type="range" id="joint1" min="0" max="180" value="90" class="w-full h-1.5 bg-gray-850 rounded-lg appearance-none cursor-pointer">
+                </div>
+
+                <!-- Joint 2: Elbow Joint -->
+                <div class="space-y-1">
+                    <div class="flex justify-between text-xs text-gray-400">
+                        <label for="joint2" class="font-medium">Joint 2: Elbow Joint</label>
+                        <span id="label_joint2" class="font-mono text-white bg-gray-950 px-2 py-0.5 rounded">90°</span>
+                    </div>
+                    <input type="range" id="joint2" min="0" max="180" value="90" class="w-full h-1.5 bg-gray-850 rounded-lg appearance-none cursor-pointer">
+                </div>
+
+                <!-- Joint 3: Wrist Pitch -->
+                <div class="space-y-1">
+                    <div class="flex justify-between text-xs text-gray-400">
+                        <label for="joint3" class="font-medium">Joint 3: Wrist Pitch</label>
+                        <span id="label_joint3" class="font-mono text-white bg-gray-950 px-2 py-0.5 rounded">90°</span>
+                    </div>
+                    <input type="range" id="joint3" min="0" max="180" value="90" class="w-full h-1.5 bg-gray-850 rounded-lg appearance-none cursor-pointer">
+                </div>
+
+                <!-- Joint 4: Wrist Roll -->
+                <div class="space-y-1">
+                    <div class="flex justify-between text-xs text-gray-400">
+                        <label for="joint4" class="font-medium">Joint 4: Wrist Roll</label>
+                        <span id="label_joint4" class="font-mono text-white bg-gray-950 px-2 py-0.5 rounded">90°</span>
+                    </div>
+                    <input type="range" id="joint4" min="0" max="180" value="90" class="w-full h-1.5 bg-gray-850 rounded-lg appearance-none cursor-pointer">
+                </div>
+
+                <!-- Joint 5: Gripper Claws -->
+                <div class="space-y-1">
+                    <div class="flex justify-between text-xs text-gray-400">
+                        <label for="joint5" class="font-medium">Joint 5: Gripper Claws</label>
+                        <span id="label_joint5" class="font-mono text-white bg-gray-950 px-2 py-0.5 rounded">20°</span>
+                    </div>
+                    <input type="range" id="joint5" min="0" max="180" value="20" class="w-full h-1.5 bg-gray-850 rounded-lg appearance-none cursor-pointer">
+                </div>
+
+            </div>
+
+            <!-- Tactile Joint-By-Joint Controls Section -->
+            <div class="mt-6 pt-6 border-t border-gray-850">
+                <div class="flex items-center justify-between mb-3">
+                    <span class="text-xs uppercase font-bold text-gray-400 font-mono">Tactile Joint Control Deck</span>
+                    <div class="flex items-center gap-1.5 bg-gray-950 px-2 py-1 rounded border border-gray-850">
+                        <span class="text-[9px] text-gray-500 font-bold uppercase font-mono">Step:</span>
+                        <select id="select_manual_step" class="bg-transparent text-[10px] text-blue-400 font-mono font-bold focus:outline-none">
+                            <option value="1">1°</option>
+                            <option value="5" selected>5°</option>
+                            <option value="10">10°</option>
+                            <option value="15">15°</option>
+                            <option value="30">30°</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <!-- Joint 0: Base Rotation -->
+                    <div class="bg-gray-950 border border-gray-850 p-3 rounded-lg flex flex-col justify-between gap-2">
+                        <span class="text-[9px] font-mono font-bold text-blue-400 bg-blue-950/40 px-2 py-0.5 rounded mr-auto">S0: BASE (YAW)</span>
+                        <div class="grid grid-cols-2 gap-2">
+                          <button onclick="window.stepJointAngle(0, -1)" class="bg-gray-850 hover:bg-blue-600 font-bold font-mono py-2 rounded text-neutral-300 text-xs flex items-center justify-center gap-1 select-none">◀ CW</button>
+                          <button onclick="window.stepJointAngle(0, 1)" class="bg-gray-850 hover:bg-blue-600 font-bold font-mono py-2 rounded text-neutral-300 text-xs flex items-center justify-center gap-1 select-none">CCW ▶</button>
+                        </div>
+                    </div>
+
+                    <!-- Joint 1: Shoulder Pitch -->
+                    <div class="bg-gray-950 border border-gray-850 p-3 rounded-lg flex flex-col justify-between gap-2">
+                        <span class="text-[9px] font-mono font-bold text-emerald-400 bg-emerald-950/40 px-2 py-0.5 rounded mr-auto">S1: SHOULDER (PITCH)</span>
+                        <div class="grid grid-cols-2 gap-2">
+                          <button onclick="window.stepJointAngle(1, -1)" class="bg-gray-850 hover:bg-emerald-600 font-bold font-mono py-2 rounded text-neutral-300 text-xs flex items-center justify-center gap-1 select-none">◀ DOWN</button>
+                          <button onclick="window.stepJointAngle(1, 1)" class="bg-gray-850 hover:bg-emerald-600 font-bold font-mono py-2 rounded text-neutral-300 text-xs flex items-center justify-center gap-1 select-none">UP ▶</button>
+                        </div>
+                    </div>
+
+                    <!-- Joint 2: Elbow Pitch -->
+                    <div class="bg-gray-950 border border-gray-850 p-3 rounded-lg flex flex-col justify-between gap-2">
+                        <span class="text-[9px] font-mono font-bold text-purple-400 bg-purple-950/40 px-2 py-0.5 rounded mr-auto">S2: ELBOW (PITCH)</span>
+                        <div class="grid grid-cols-2 gap-2">
+                          <button onclick="window.stepJointAngle(2, -1)" class="bg-gray-850 hover:bg-purple-600 font-bold font-mono py-2 rounded text-neutral-300 text-xs flex items-center justify-center gap-1 select-none">◀ DOWN</button>
+                          <button onclick="window.stepJointAngle(2, 1)" class="bg-gray-850 hover:bg-purple-600 font-bold font-mono py-2 rounded text-neutral-300 text-xs flex items-center justify-center gap-1 select-none">UP ▶</button>
+                        </div>
+                    </div>
+
+                    <!-- Joint 3: Wrist Pitch -->
+                    <div class="bg-gray-950 border border-gray-850 p-3 rounded-lg flex flex-col justify-between gap-2">
+                        <span class="text-[9px] font-mono font-bold text-amber-400 bg-amber-950/40 px-2 py-0.5 rounded mr-auto">S3: WRIST (PITCH)</span>
+                        <div class="grid grid-cols-2 gap-2">
+                          <button onclick="window.stepJointAngle(3, -1)" class="bg-gray-850 hover:bg-amber-600 font-bold font-mono py-2 rounded text-neutral-300 text-xs flex items-center justify-center gap-1 select-none">◀ DOWN</button>
+                          <button onclick="window.stepJointAngle(3, 1)" class="bg-gray-850 hover:bg-amber-600 font-bold font-mono py-2 rounded text-neutral-300 text-xs flex items-center justify-center gap-1 select-none">UP ▶</button>
+                        </div>
+                    </div>
+
+                    <!-- Joint 4: Wrist Roll -->
+                    <div class="bg-gray-950 border border-gray-850 p-3 rounded-lg flex flex-col justify-between gap-2">
+                        <span class="text-[9px] font-mono font-bold text-rose-400 bg-rose-950/40 px-2 py-0.5 rounded mr-auto">S4: WRIST ROLL (ROLL)</span>
+                        <div class="grid grid-cols-2 gap-2">
+                          <button onclick="window.stepJointAngle(4, -1)" class="bg-gray-850 hover:bg-rose-600 font-bold font-mono py-2 rounded text-neutral-300 text-xs flex items-center justify-center gap-1 select-none">◀ CW</button>
+                          <button onclick="window.stepJointAngle(4, 1)" class="bg-gray-850 hover:bg-rose-600 font-bold font-mono py-2 rounded text-neutral-300 text-xs flex items-center justify-center gap-1 select-none">CCW ▶</button>
+                        </div>
+                    </div>
+
+                    <!-- Joint 5: Gripper Claws -->
+                    <div class="bg-gray-950 border border-gray-850 p-3 rounded-lg flex flex-col justify-between gap-2">
+                        <span class="text-[9px] font-mono font-bold text-red-400 bg-red-950/40 px-2 py-0.5 rounded mr-auto">S5: GRIPPER</span>
+                        <div class="grid grid-cols-2 gap-2">
+                          <button onclick="window.stepJointAngle(5, -1)" class="bg-gray-850 hover:bg-red-500 hover:text-white font-bold font-mono py-2 rounded text-neutral-305 text-xs flex items-center justify-center gap-1 select-none">◀ OPEN</button>
+                          <button onclick="window.stepJointAngle(5, 1)" class="bg-[#240e0e] hover:bg-[#3d1818] border border-red-950 font-bold font-mono py-2 rounded text-red-400 text-xs flex items-center justify-center gap-1 select-none">CLAMP ▶</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Live Gripper Hooks and Macro Reset -->
+                <div class="mt-4 grid grid-cols-3 gap-2">
+                    <button onclick="window.loadPositionPreset('HOME')" class="bg-gray-850 hover:bg-gray-800 border border-gray-800 text-[9px] uppercase font-bold py-2 rounded text-neutral-300 font-mono">Open Home Preset</button>
+                    <button onclick="window.loadPositionPreset('PICK_B')" class="bg-[#240e0e] border border-red-950 hover:bg-[#3d1818] text-[9px] uppercase py-2 rounded text-red-500 font-black font-mono">Clamp Pick B</button>
+                    <button id="btn_quick_grab_b" class="bg-[#0f1d14] border border-green-950 hover:bg-[#162e1e] text-[9px] py-2 rounded text-green-400 uppercase font-black font-mono">Quick Grab B</button>
+                </div>
+            </div>
+
+            <!-- Preloaded Calibration Quick Vectors -->
+            <div class="mt-6 flex flex-wrap gap-2 pt-4 border-t border-gray-800">
+                <span class="text-xs text-gray-400 self-center">Presets:</span>
+                <button type="button" onclick="loadPositionPreset('HOME')" class="text-xs bg-gray-800 hover:bg-gray-750 hover:text-white text-gray-300 font-mono px-2.5 py-1.5 rounded border border-gray-750">HOME</button>
+                <button type="button" onclick="loadPositionPreset('HOVER_B')" class="text-xs bg-gray-800 hover:bg-gray-750 hover:text-white text-gray-300 font-mono px-2.5 py-1.5 rounded border border-gray-750">HOVER_B</button>
+                <button type="button" onclick="loadPositionPreset('PICK_B')" class="text-xs bg-gray-800 hover:bg-gray-750 hover:text-white text-gray-300 font-mono px-2.5 py-1.5 rounded border border-gray-750">PICK_B</button>
+                <button type="button" onclick="loadPositionPreset('HOVER_RED')" class="text-xs bg-gray-800 hover:bg-gray-750 hover:text-white text-red-500 font-mono px-2.5 py-1.5 rounded border border-gray-750">RED_HOVER</button>
+                <button type="button" onclick="loadPositionPreset('DROP_RED')" class="text-xs bg-gray-800 hover:bg-gray-750 hover:text-white text-red-400 font-mono px-2.5 py-1.5 rounded border border-gray-750">RED_DROP</button>
+                <button type="button" onclick="loadPositionPreset('HOVER_BLUE')" class="text-xs bg-gray-800 hover:bg-gray-750 hover:text-white text-blue-500 font-mono px-2.5 py-1.5 rounded border border-gray-750">BLUE_HOVER</button>
+                <button type="button" onclick="loadPositionPreset('DROP_BLUE')" class="text-xs bg-gray-800 hover:bg-gray-750 hover:text-white text-blue-400 font-mono px-2.5 py-1.5 rounded border border-gray-750">BLUE_DROP</button>
+            </div>
+        </div>
+
+        <!-- Color Sorting Statistics Card -->
+        <div class="bg-gray-900 border border-gray-800 rounded-xl p-5">
+            <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center border-b border-gray-800 pb-4 mb-4 gap-4">
+                <div>
+                    <h2 class="text-lg font-bold text-white flex items-center gap-2">
+                        📊 Color Sorting Statistics
+                    </h2>
+                    <p class="text-xs text-gray-400 mt-0.5">Real-time counts of successfully sorted objects</p>
+                </div>
+                <button id="btn_reset_stats" class="bg-red-950/40 border border-red-900 hover:bg-red-900/60 transition-colors text-red-400 active:scale-95 text-xs font-semibold px-4 py-2 rounded-lg">
+                    🧹 Reset Statistics
+                </button>
+            </div>
+            
+            <div class="grid grid-cols-2 gap-4">
+                <div class="bg-gray-950 border border-[#222] p-4 rounded-lg flex items-center justify-between">
+                    <div class="flex items-center gap-3">
+                        <div class="w-3.5 h-3.5 rounded-full bg-red-500"></div>
+                        <span class="text-sm text-white block font-mono font-bold uppercase">Red Class</span>
+                    </div>
+                    <span id="stat_red" class="text-2xl font-bold text-white font-mono">0</span>
+                </div>
+                <div class="bg-gray-950 border border-[#222] p-4 rounded-lg flex items-center justify-between">
+                    <div class="flex items-center gap-3">
+                        <div class="w-3.5 h-3.5 rounded-full bg-blue-500"></div>
+                        <span class="text-sm text-white block font-mono font-bold uppercase">Blue Class</span>
+                    </div>
+                    <span id="stat_blue" class="text-2xl font-bold text-white font-mono">0</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Help Instructions Panel -->
+        <footer class="text-center text-xs text-gray-600 space-y-1">
+            <p>Robotic System Monitor Version 1.0 (PROD)</p>
+            <p>Make sure to enable USB privileges on <code class="bg-gray-900 px-1 py-0.5 rounded text-gray-400">/dev/ttyUSB*</code> if physical microcontroller is physically connected.</p>
+        </footer>
+
+    </div>
+
+    <!-- Script Entry -->
+    <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+{
+  "name": "Color-Sorting Robotic Arm Controller",
+  "description": "An interactive digital-twin simulator and file exporter for a 6-DOF robotic arm color-sorting system. Features Arduino firmware, FastAPI CV backend exporter, dynamic positional calibration, and a live 6-axis real-time kinematics simulator.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
