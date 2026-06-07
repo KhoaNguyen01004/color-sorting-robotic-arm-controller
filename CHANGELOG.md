@@ -10,6 +10,12 @@
 - Aligned Arduino firmware boot pose with the canonical HOME `[90, 45, 45, 75, 90, 25]`.
 - Expanded `.gitignore` so local Python environments, Python caches, and generated frontend build output stay out of GitHub.
 
+### Additional fixes (2026-06-08)
+
+- Fixed LaTeX/KaTeX rendering issues in the project thesis file and documentation: corrected malformed math, matrices and symbols so equations render cleanly.
+- Replaced a malformed servo bullet list with a clear servo-to-pin table and added an estimated link-lengths table (S0→S1, S1→S2, S2→S3, S3→S4, S4→S5 open/closed) in `SUON_Y_TIEU_LUAN_ROBOTICS_fixed.md`.
+- Added `SUON_Y_TIEU_LUAN_ROBOTICS_fixed.md` containing the cleaned thesis content (math fixes, D-H matrix, forward kinematics, and hardware detail updates).
+
 ## 2026-06-07
 
 - Rebuilt the control stack from scratch around a single canonical joint model shared by backend and frontend.
