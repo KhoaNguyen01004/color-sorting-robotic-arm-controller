@@ -1,338 +1,330 @@
-# Hướng Dẫn Kết Nối, Chạy Và Vận Hành Robotic Arm
+# Huong Dan Ket Noi Va Van Hanh Robotic Arm
 
-Tài liệu này hướng dẫn từ đầu cách kết nối Arduino Uno R3 + Sensor Shield V5, upload firmware, chạy backend/frontend, và điều khiển cánh tay robot 6 trục.
+Tai lieu nay huong dan cach ket noi Arduino Uno R3 + Sensor Shield V5, upload firmware, chay backend/frontend, test simulation, va dieu khien canh tay robot 6 truc.
 
-## 1. Cấu Trúc Hệ Thống
+## 1. Kien Truc He Thong
 
-Hệ thống gồm 3 phần chính:
+He thong gom 3 phan:
 
-- Arduino Uno R3 + Sensor Shield V5: điều khiển trực tiếp 6 servo.
-- Backend Python FastAPI: nhận lệnh từ frontend và gửi packet serial xuống Arduino.
-- Frontend React/Vite: giao diện điều khiển tại `http://localhost:3000/`.
+- Arduino firmware: dieu khien 6 servo truc tiep qua Sensor Shield V5.
+- Backend FastAPI (`main.py`): quan ly joint config, serial packet, simulation/hardware mode, CV state, va sorting state machine.
+- Frontend React/Vite (`src/App.tsx`): UI dieu khien tay, simulation, start sort, va hien thi trang thai.
 
-Thứ tự joint hiện tại:
+Thu tu joint bat buoc:
 
-| Joint | Chức năng | Góc logic |
-|---|---|---|
-| S0 | Base xoay trái/phải | `0..360` |
-| S1 | Shoulder lên/xuống | `0..180` |
-| S2 | Elbow lên/xuống | `0..270` |
-| S3 | Wrist pitch lên/xuống | `0..150` |
-| S4 | Wrist roll xoay cổ tay | `0..180` |
-| S5 | Gripper kẹp/mở | `25..70` |
+```text
+[S0, S1, S2, S3, S4, S5]
+```
 
-## 2. Kết Nối Phần Cứng
+| Joint | Chuc nang | Range logic | Pin Arduino |
+| --- | --- | --- | --- |
+| S0 | Base yaw | 0..360 deg | D3 |
+| S1 | Shoulder pitch | 0..180 deg | D5 |
+| S2 | Elbow pitch | 0..270 deg | D6 |
+| S3 | Wrist pitch | 0..150 deg | D9 |
+| S4 | Wrist roll | 0..180 deg | D10 |
+| S5 | Gripper | 25..70 deg | D11 |
 
-Kết nối servo vào Sensor Shield V5 như sau:
+HOME hien tai:
 
-| Joint | Servo | Pin Sensor Shield |
-|---|---|---|
-| S0 | Base | `D3` |
-| S1 | Shoulder | `D5` |
-| S2 | Elbow | `D6` |
-| S3 | Wrist pitch | `D9` |
-| S4 | Wrist roll | `D10` |
-| S5 | Gripper | `D11` |
+```text
+[90, 45, 45, 75, 90, 25]
+```
 
-Dây servo thường có màu:
+## 2. Ket Noi Servo
 
-| Dây servo | Kết nối |
-|---|---|
-| Nâu/Đen | `GND` |
-| Đỏ | `VCC` |
-| Cam/Vàng/Trắng | Signal `S` |
+Ket noi servo vao Sensor Shield V5:
 
-Lưu ý nguồn:
+| Joint | Servo | Pin |
+| --- | --- | --- |
+| S0 | Base yaw | D3 |
+| S1 | Shoulder pitch | D5 |
+| S2 | Elbow pitch | D6 |
+| S3 | Wrist pitch | D9 |
+| S4 | Wrist roll | D10 |
+| S5 | Gripper | D11 |
 
-- Không cấp nguồn cho 6 servo từ USB Arduino.
-- Dùng nguồn ngoài `5V..6V` đủ dòng cho servo, nên từ `5A` trở lên tùy loại servo.
-- Ground của nguồn servo phải nối chung với Ground Arduino.
-- Khi upload firmware, nên tắt nguồn servo hoặc tháo shield nếu upload bị lỗi.
+Day servo thuong gap:
 
-## 3. Upload Firmware Arduino
+| Day | Noi vao |
+| --- | --- |
+| Nau/Den | GND |
+| Do | VCC servo |
+| Cam/Vang/Trang | Signal |
 
-Firmware đúng nằm tại:
+Luu y nguon:
+
+- Khong cap nguon cho 6 servo tu USB Arduino.
+- Nen dung nguon ngoai 5V..6V du dong.
+- GND cua nguon servo phai noi chung voi GND Arduino.
+- Khi upload firmware, nen tat nguon servo neu upload loi.
+
+## 3. Upload Firmware
+
+Firmware nam tai:
 
 ```text
 arduino_firmware/arduino_firmware.ino
 ```
 
-Các bước upload:
+Cac buoc:
 
-1. Cắm Arduino Uno vào laptop bằng cáp USB data.
-2. Mở Arduino IDE.
-3. Mở file `arduino_firmware/arduino_firmware.ino`.
-4. Chọn `Tools > Board > Arduino Uno`.
-5. Chọn `Tools > Port`.
-6. Chọn port thật của Arduino, ví dụ:
-   - `Arduino Uno (COM11)`
-   - `USB Serial Device (COMx)`
-   - `USB-SERIAL CH340 (COMx)`
-7. Không chọn port Bluetooth như `Standard Serial over Bluetooth`.
-8. Bấm Upload.
-9. Sau khi upload xong, mở Serial Monitor ở baud `115200`.
-10. Nếu firmware chạy đúng, Serial Monitor sẽ hiện:
+1. Cam Arduino Uno vao laptop bang cap USB data.
+2. Mo Arduino IDE.
+3. Mo file `arduino_firmware/arduino_firmware.ino`.
+4. Chon `Tools > Board > Arduino Uno`.
+5. Chon dung `Tools > Port`.
+6. Khong chon port Bluetooth.
+7. Bam Upload.
+8. Mo Serial Monitor baud `115200`.
+9. Neu firmware dung se thay:
 
 ```text
 SYSTEM_READY
 ```
 
-Sau đó đóng Serial Monitor trước khi chạy backend Python.
+Dong Serial Monitor truoc khi chay backend Python.
 
-## 4. Chạy Backend Python
+## 4. Chay Backend
 
-Mở PowerShell tại thư mục project:
-
-```powershell
-cd D:\SIU\2025_2026\HK2_2025_2026\Robotic\color-sorting-robotic-arm-controller
-```
-
-Kích hoạt virtual environment:
+Mo PowerShell tai thu muc project:
 
 ```powershell
+cd color-sorting-robotic-arm-controller
 .\venv\Scripts\activate
 ```
 
-Nếu chưa cài dependency:
+Neu chua cai dependency:
 
 ```powershell
 pip install -r requirements.txt
 ```
 
-Chạy backend:
+Chay simulation mode:
 
 ```powershell
+$env:ROBOT_SIMULATION="1"
 python main.py
 ```
 
-Backend chạy đúng sẽ có log tương tự:
-
-```text
-Uvicorn running on http://0.0.0.0:8000
-[SERIAL] Successfully connected to robotic-arm firmware on COM11!
-```
-
-Nếu backend thấy Bluetooth port, nó sẽ bỏ qua:
-
-```text
-[SERIAL] Skipping COM6: Bluetooth serial port is not the wired Arduino controller.
-```
-
-Nếu cần ép backend dùng đúng port Arduino:
+Chay hardware mode:
 
 ```powershell
-$env:ROBOT_SERIAL_PORTS="COM11"
+$env:ROBOT_SIMULATION="0"
 python main.py
 ```
 
-Thay `COM11` bằng port thật của Arduino trên máy bạn.
-
-## 5. Chạy Frontend
-
-Mở PowerShell thứ hai tại cùng thư mục project:
-
-```powershell
-cd D:\SIU\2025_2026\HK2_2025_2026\Robotic\color-sorting-robotic-arm-controller
-npm run dev
-```
-
-Mở trình duyệt:
-
-```text
-http://localhost:3000/
-```
-
-Frontend sẽ proxy API tới backend tại:
+Backend chay tai:
 
 ```text
 http://localhost:8000
 ```
 
-Vì vậy cần giữ cả 2 terminal đang chạy:
+Neu port 8000 bi chiem:
+
+```powershell
+netstat -ano | Select-String ':8000'
+Stop-Process -Id <PID> -Force
+```
+
+## 5. Chay Frontend
+
+Mo terminal thu hai:
+
+```powershell
+cd color-sorting-robotic-arm-controller
+npm install
+npm run dev
+```
+
+Mo trinh duyet:
+
+```text
+http://localhost:3000/
+```
+
+Can giu 2 terminal:
 
 - Terminal 1: `python main.py`
 - Terminal 2: `npm run dev`
 
-## 6. Vận Hành Bằng Giao Diện
+## 6. Test Simulation Truoc Khi Dung Robot That
 
-Trên web có các phần chính:
+Khuyen nghi luon test simulation truoc:
 
-- `EMERGENCY STOP`: dừng khẩn cấp và detach servo.
-- `Reset Latch`: thoát trạng thái E-STOP.
-- `Reset Arm`: đưa cánh tay về HOME.
-- `Start Auto-Sort`: chạy sequence tự động.
-- Joint control deck: điều khiển từng joint.
-- Sliders: chỉnh trực tiếp góc từng joint.
-
-HOME hiện tại:
-
-```text
-[180, 90, 135, 75, 90, 25]
+```powershell
+$env:ROBOT_SIMULATION="1"
+python main.py
 ```
 
-Trong đó gripper `S5 = 25` là góc mở an toàn, tránh ép servo về `0` gây ồn hoặc kẹt cơ khí.
+Trong UI:
 
-## 7. Phím Điều Khiển
+1. Bam `Reset Home`.
+2. Kiem tra arm ve `[90,45,45,75,90,25]`.
+3. Test tung joint bang slider hoac phim.
+4. Bam `Red Block`, sau do `Start Sort`.
+5. Lap lai voi `Blue Block`.
 
-Chỉ nên bấm một phím tại một thời điểm.
+Neu simulation dung moi chuyen sang hardware:
 
-| Phím | Joint | Hành động |
-|---|---|---|
-| `J / L` | S0 Base | Xoay trái/phải |
-| `I / K` | S1 Shoulder | Lên/xuống |
-| `W / S` | S2 Elbow | Lên/xuống |
-| `A / D` | S3 Wrist pitch | Lên/xuống |
-| `Q / E` | S4 Wrist roll | Xoay cổ tay |
-| `Z / X` | S5 Gripper | Mở/kẹp |
+```powershell
+$env:ROBOT_SIMULATION="0"
+python main.py
+```
 
-Nên bắt đầu với step nhỏ `1°` hoặc `5°` khi test servo thật.
+Trong UI bam `Use Hardware`.
 
-## 8. Quy Trình Test An Toàn Lần Đầu
+## 7. Dieu Khien Bang Phim
 
-1. Tắt nguồn servo.
-2. Upload firmware lên Arduino.
-3. Chạy backend và xác nhận connected.
-4. Chạy frontend.
-5. Cắm nguồn servo.
-6. Chỉ cắm 1 servo trước, nên test gripper `S5` ở pin `D11`.
-7. Test `Z/X` hoặc nút `Open Claws` / `Clamp Claws`.
-8. Nếu servo không kêu bất thường, cắm thêm từng servo một.
-9. Test theo thứ tự:
+| Phim | Joint | Hanh dong |
+| --- | --- | --- |
+| J / L | S0 | Base trai/phai |
+| I / K | S1 | Shoulder len/xuong |
+| W / S | S2 | Elbow len/xuong |
+| A / D | S3 | Wrist pitch len/xuong |
+| Q / E | S4 | Wrist roll trai/phai |
+| Z / X | S5 | Gripper mo/kep |
+
+He thong da chan keyboard auto-repeat, nen moi lan nhan phim chi gui mot lenh.
+
+## 8. Thuat Toan Sort Hien Tai
+
+HOME:
+
+```text
+[90, 45, 45, 75, 90, 25]
+```
+
+Grab phase:
+
+```text
+S2 -> 135
+S1 -> 60
+S3 -> 100
+S5 -> 70
+```
+
+Lift phase:
+
+```text
+S1 -> 30
+```
+
+Move phase:
+
+```text
+RED  -> S0 = 45
+BLUE -> S0 = 135
+```
+
+Drop phase:
+
+```text
+S1 -> 60
+S5 -> 25
+Return HOME
+```
+
+## 9. CV State
+
+Backend quan ly cac bien CV:
+
+```text
+cv_target_detected
+cv_target_color
+cv_target_angle_offset
+cv_grip_secured
+```
+
+Trong simulation, UI goi `/api/cv/simulate` khi bam `Red Block` hoac `Blue Block`.
+
+Trong hardware mode, backend se thu mo camera va cap nhat CV state bang color blob detection co ban.
+
+## 10. Quy Trinh Test Hardware An Toan
+
+1. Upload firmware.
+2. Tat nguon servo.
+3. Chay backend va frontend.
+4. Bam `Reset Home` trong simulation.
+5. Test UI truoc.
+6. Bat nguon servo.
+7. Ket noi tung servo mot neu co the.
+8. Test theo thu tu:
    - S5 gripper
    - S4 wrist roll
    - S3 wrist pitch
    - S2 elbow
    - S1 shoulder
    - S0 base
+9. Neu servo keu to, rung manh, nong nhanh, hoac bi ket: tat nguon servo ngay.
 
-Nếu servo kêu to, rung mạnh, hoặc nóng nhanh:
+## 11. Reset Va E-Stop
 
-1. Tắt nguồn servo ngay.
-2. Không giữ servo ở vị trí đó.
-3. Giảm range trong config.
-4. Kiểm tra cơ khí có bị chặn không.
+Reset:
 
-## 9. Reset Arm
+- Bam `Reset Home`.
+- Backend goi `/api/reset`.
+- He thong clear CV/sort state va dua arm ve HOME.
 
-Khi muốn đưa cánh tay về trạng thái ban đầu:
+E-Stop:
 
-1. Nếu đang E-STOP, bấm `Reset Latch` trước.
-2. Bấm `Reset Arm`.
-3. Arm sẽ quay về:
+- Bam `E-Stop` neu joint di sai hoac bi ket.
+- Firmware detach servo.
+- Khi muon chay lai, bam `Resume`, sau do `Reset Home`.
 
-```text
-S0 = 180
-S1 = 90
-S2 = 135
-S3 = 75
-S4 = 90
-S5 = 25
-```
+Luu y: khi servo detach, arm co the roi neu dang chiu tai. Hay giu an toan co khi.
 
-Reset Arm cũng dừng trạng thái sorting trong UI và gửi lệnh HOME xuống Arduino ngay lập tức.
+## 12. Loi Thuong Gap
 
-## 10. Emergency Stop
-
-Khi cần dừng khẩn cấp:
-
-1. Bấm `EMERGENCY STOP`.
-2. Firmware sẽ detach các servo, servo mất lực giữ.
-3. Khi muốn chạy lại, bấm `Reset Latch`.
-4. Sau đó bấm `Reset Arm` để đưa cánh tay về HOME.
-
-Lưu ý: khi servo bị detach, các khớp có thể rơi nếu arm đang chịu tải. Giữ an toàn cơ khí trước khi bấm E-STOP.
-
-## 11. Lỗi Thường Gặp
-
-### Backend không thấy Arduino
-
-Kiểm tra Arduino IDE `Tools > Port`.
-
-Nếu chỉ thấy:
-
-```text
-Standard Serial over Bluetooth
-```
-
-thì Windows chưa nhận Arduino qua USB.
-
-Cách xử lý:
-
-- Đổi cáp USB data.
-- Đổi cổng USB.
-- Nếu dùng Uno clone, cài driver CH340.
-- Đóng Arduino Serial Monitor.
-- Đóng Arduino IDE nếu nó đang giữ port.
-
-### Upload firmware báo `not in sync`
-
-Nguyên nhân thường là Arduino IDE không mở được port hoặc sai board/port.
-
-Cách xử lý:
-
-1. Chọn đúng `Board > Arduino Uno`.
-2. Chọn đúng port Arduino thật.
-3. Tắt backend `python main.py`.
-4. Đóng Serial Monitor.
-5. Rút nguồn servo hoặc tháo shield khi upload.
-6. Thử bấm nút RESET trên Uno khi IDE bắt đầu upload.
-
-### Frontend báo `/api/move ECONNREFUSED`
-
-Backend chưa chạy.
-
-Chạy:
+### Backend bao port 8000 da bi chiem
 
 ```powershell
-python main.py
+netstat -ano | Select-String ':8000'
+Stop-Process -Id <PID> -Force
 ```
 
-Sau đó refresh `http://localhost:3000/`.
+### Frontend bao backend offline
 
-### Servo gripper kêu to
-
-Gripper có thể đang bị ép vào điểm chặn cơ khí.
-
-Hiện tại code đã giới hạn S5:
-
-```text
-Open = 25
-Close = 70
-```
-
-Nếu vẫn kêu khi mở, tăng open lên `30` hoặc `35`.
-Nếu vẫn kêu khi kẹp, giảm close xuống `60` hoặc `65`.
-
-Các giá trị này nằm trong:
-
-- `main.py`
-- `src/App.tsx`
-- `arduino_firmware/arduino_firmware.ino`
-
-## 12. Thứ Tự Chạy Chuẩn Mỗi Lần
-
-1. Cắm Arduino USB.
-2. Cắm nguồn servo ngoài.
-3. Chạy backend:
+Chay backend:
 
 ```powershell
 .\venv\Scripts\activate
 python main.py
 ```
 
-4. Chạy frontend ở terminal khác:
+### Backend khong thay Arduino
 
-```powershell
-npm run dev
-```
+Kiem tra:
 
-5. Mở:
+- Cap USB co phai cap data khong.
+- Arduino IDE co dang giu Serial Monitor khong.
+- Chon dung COM port.
+- Khong dung Bluetooth COM port.
+- Firmware da upload va co `SYSTEM_READY`.
+
+### Gripper keu to
+
+S5 dang gioi han:
 
 ```text
-http://localhost:3000/
+Open = 25
+Close = 70
 ```
 
-6. Bấm `Reset Arm`.
-7. Test từng joint bằng step nhỏ.
-8. Khi xong, tắt nguồn servo trước rồi tắt backend/frontend.
+Neu van bi ket:
 
+- Tang open len 30 hoac 35.
+- Giam close xuong 60 hoac 65.
+- Kiem tra co khi cua gripper.
+
+## 13. Thu Tu Chay Hang Ngay
+
+1. Cam Arduino USB.
+2. Bat nguon servo ngoai.
+3. Chay backend.
+4. Chay frontend.
+5. Mo `http://localhost:3000/`.
+6. Bam `Reset Home`.
+7. Test manual control.
+8. Chay sort neu moi thu dung.
+9. Khi xong, tat nguon servo truoc.

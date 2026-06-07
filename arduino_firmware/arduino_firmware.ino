@@ -34,8 +34,8 @@ const float SERVO_MAX_DEG[NUM_SERVOS] = {360.0, 180.0, 270.0, 150.0, 180.0, 70.0
 const uint16_t SERVO_MIN_US[NUM_SERVOS] = {500, 500, 500, 500, 500, 500};
 const uint16_t SERVO_MAX_US[NUM_SERVOS] = {2500, 2500, 2500, 2500, 2500, 2500};
 
-float currentAngles[NUM_SERVOS] = {180.0, 90.0, 135.0, 75.0, 90.0, 25.0};
-float targetAngles[NUM_SERVOS] = {180.0, 90.0, 135.0, 75.0, 90.0, 25.0};
+float currentAngles[NUM_SERVOS] = {90.0, 45.0, 45.0, 75.0, 90.0, 25.0};
+float targetAngles[NUM_SERVOS] = {90.0, 45.0, 45.0, 75.0, 90.0, 25.0};
 
 const float STEP_LIMIT = 1.2;
 const int LOOP_DELAY_MS = 15;
